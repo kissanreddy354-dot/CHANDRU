@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Industrial Safety Quiz</title>
+
+<style>
+body{font-family:Arial;background:#0f1724;color:#fff;padding:20px}
+.card{background:#111827;padding:20px;border-radius:10px;margin-bottom:15px}
+button{padding:10px;background:#0ea5a5;border:none;border-radius:6px;cursor:pointer;color:#000}
+.hidden{display:none}
+.q{margin:10px 0;padding:10px;background:#1f2937;border-radius:8px}
+.timer{font-size:18px;font-weight:bold;color:#facc15}
+</style>
+</head>
+
+<body>
+
+<div class="card" id="login">
+<h2>Industrial Safety Quiz</h2>
+
+<input id="regno" placeholder="Enter Register Number"><br><br>
+<button onclick="lookup()">Lookup</button>
+
+<div id="info" class="hidden">
+<p>Name: <span id="name"></span></p>
+<p>Year: <span id="year"></span></p>
+<p>Branch: <span id="branch"></span></p>
+
+<input id="mobile" placeholder="10-digit Mobile Number"><br><br>
+<button onclick="startQuiz()">Start Test</button>
+</div>
+</div>
+
+<div class="card hidden" id="quiz">
+<h3 id="student"></h3>
+<div class="timer" id="timer">20:00</div>
+<div id="questions"></div>
+<button onclick="submitQuiz()">Submit</button>
+</div>
+
+<script>
+
+// ================= CONFIG =================
+const DRIVE_UPLOAD_ENDPOINT = "https://script.google.com/macros/s/AKfycbzaB3P3dVvlk8EOorkT5vYq0wLbJddgHnN-xz_mTw1V7N1PnZue1RkHqERnBq9BSQmc/exec";
+const QUIZ_TIME = 20 * 60;
+
+// ================= STUDENTS =================
+const STUDENTS = {
+"2303732714921003":{"name":"CHANDRU S","year":"2025-2026","branch":"CSE-CYBER"}
+};
+
+// ================= QUESTIONS =================
+const QUESTIONS = [
+  {
+    "q": "Incomplete safety documentation indicates:",
+    "options": ["Strong safety system", "Poor safety management", "High productivity", "Effective training"],
+    "answer": "Poor safety management"
+  },
+  {
+    "q": "Safety audit mainly helps to:",
+    "options": ["Increase profit", "Identify gaps", "Reduce workers", "Stop production"],
+    "answer": "Identify gaps"
+  },
+  {
+    "q": "Irregular training records lead to:",
+    "options": ["Improved safety", "Untrained workforce", "Better compliance", "High efficiency"],
+    "answer": "Untrained workforce"
+  },
+  {
+    "q": "Documentation is important for:",
+    "options": ["Legal compliance", "Entertainment", "Production only", "Salary increase"],
+    "answer": "Legal compliance"
+  },
+  {
+    "q": "A safety audit evaluation plan should include:",
+    "options": ["Only inspection", "Checklist and review", "Ignore records", "Worker reduction"],
+    "answer": "Checklist and review"
+  },
+  {
+    "q": "Training records help in:",
+    "options": ["Tracking employee competency", "Increasing cost", "Reducing safety", "Avoiding audits"],
+    "answer": "Tracking employee competency"
+  },
+  {
+    "q": "Missing documents indicate lack of:",
+    "options": ["Control", "Management commitment", "Machines", "Workers"],
+    "answer": "Management commitment"
+  },
+  {
+    "q": "Corrective action for poor documentation is:",
+    "options": ["Ignore issue", "Improve record system", "Stop work", "Reduce staff"],
+    "answer": "Improve record system"
+  },
+  {
+    "q": "Regular training ensures:",
+    "options": ["Unsafe acts", "Worker awareness", "Production delay", "Higher cost"],
+    "answer": "Worker awareness"
+  },
+  {
+    "q": "Safety audit frequency should be:",
+    "options": ["Irregular", "Regular", "Never", "Optional"],
+    "answer": "Regular"
+  },
+  {
+    "q": "Evaluation plan should identify:",
+    "options": ["Only profits", "Hazards and risks", "Only workers", "Machines only"],
+    "answer": "Hazards and risks"
+  },
+  {
+    "q": "Irregular training records reflect:",
+    "options": ["Good planning", "Poor planning", "High safety", "Strong system"],
+    "answer": "Poor planning"
+  },
+  {
+    "q": "Digital documentation helps in:",
+    "options": ["Data loss", "Easy access", "Confusion", "Delay"],
+    "answer": "Easy access"
+  },
+  {
+    "q": "Audit checklist ensures:",
+    "options": ["Random work", "Systematic inspection", "No control", "Errors"],
+    "answer": "Systematic inspection"
+  },
+  {
+    "q": "Training programs should be:",
+    "options": ["One-time", "Continuous", "Ignored", "Optional"],
+    "answer": "Continuous"
+  },
+  {
+    "q": "Lack of records can result in:",
+    "options": ["Compliance issues", "Better safety", "Profit increase", "No effect"],
+    "answer": "Compliance issues"
+  },
+  {
+    "q": "Safety improvement requires:",
+    "options": ["Ignoring audits", "Corrective actions", "Reducing staff", "Stopping work"],
+    "answer": "Corrective actions"
+  },
+  {
+    "q": "Management should ensure:",
+    "options": ["No training", "Proper documentation", "Less safety", "Ignore risks"],
+    "answer": "Proper documentation"
+  },
+  {
+    "q": "Audit findings should be:",
+    "options": ["Ignored", "Recorded and analyzed", "Deleted", "Hidden"],
+    "answer": "Recorded and analyzed"
+  },
+  {
+    "q": "Best improvement for irregular training:",
+    "options": ["Stop training", "Schedule regular sessions", "Ignore workers", "Reduce staff"],
+    "answer": "Schedule regular sessions"
+  }
+];
+
+// ================= VARIABLES =================
+let currentUser=null;
+let timeLeft=QUIZ_TIME;
+let timerInterval;
+
+// ================= LOOKUP =================
+function lookup(){
+let reg=document.getElementById("regno").value.trim();
+
+if(!STUDENTS[reg]){
+alert("Student not found");
+return;
+}
+
+let s=STUDENTS[reg];
+
+document.getElementById("info").classList.remove("hidden");
+document.getElementById("name").innerText=s.name;
+document.getElementById("year").innerText=s.year;
+document.getElementById("branch").innerText=s.branch;
+
+currentUser=reg;
+}
+
+// ================= START =================
+function startQuiz(){
+let mob=document.getElementById("mobile").value.trim();
+
+if(!/^\d{10}$/.test(mob)){
+alert("Enter valid mobile number");
+return;
+}
+
+if(localStorage.getItem(currentUser)){
+alert("Already attempted");
+return;
+}
+
+document.getElementById("login").classList.add("hidden");
+document.getElementById("quiz").classList.remove("hidden");
+
+document.getElementById("student").innerText=STUDENTS[currentUser].name;
+
+loadQuestions();
+startTimer();
+}
+
+// ================= LOAD QUESTIONS =================
+function loadQuestions(){
+let qDiv=document.getElementById("questions");
+
+QUESTIONS.forEach((q,i)=>{
+let html=`<div class="q"><b>Q${i+1}</b> ${q.q}<br>`;
+q.options.forEach(opt=>{
+html+=`<input type="radio" name="q${i}" value="${opt}"> ${opt}<br>`;
+});
+html+=`</div>`;
+qDiv.innerHTML+=html;
+});
+}
+
+// ================= TIMER =================
+function startTimer(){
+timerInterval=setInterval(()=>{
+timeLeft--;
+
+let m=Math.floor(timeLeft/60);
+let s=timeLeft%60;
+
+document.getElementById("timer").innerText=`${m}:${s<10?"0"+s:s}`;
+
+if(timeLeft<=0){
+clearInterval(timerInterval);
+submitQuiz();
+}
+},1000);
+}
+
+// ================= SUBMIT =================
+function submitQuiz(){
+
+clearInterval(timerInterval);
+
+let score=0;
+
+QUESTIONS.forEach((q,i)=>{
+let ans=document.querySelector(`input[name=q${i}]:checked`);
+if(ans && ans.value===q.answer) score++;
+});
+
+let result={
+regno:currentUser,
+name:STUDENTS[currentUser].name,
+score:score,
+total:QUESTIONS.length,
+time:new Date().toISOString()
+};
+
+localStorage.setItem(currentUser, JSON.stringify(result));
+
+// SEND TO DRIVE
+fetch(DRIVE_UPLOAD_ENDPOINT,{
+method:"POST",
+body:new URLSearchParams({
+filename:`${currentUser}.json`,
+data:JSON.stringify(result)
+})
+});
+
+alert("Submitted Successfully\nScore: "+score);
+document.querySelectorAll("input,button").forEach(e=>e.disabled=true);
+}
+
+// ================= ANTI-CHEAT =================
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('copy',e=>e.preventDefault());
+
+document.addEventListener('visibilitychange',()=>{
+if(document.hidden){
+alert("Tab switch detected! Auto submit.");
+submitQuiz();
+}
+});
+
+</script>
+
+</body>
+</html>
